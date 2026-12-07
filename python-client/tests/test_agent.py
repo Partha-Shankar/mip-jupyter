@@ -183,6 +183,23 @@ class TestMetadataSummaries(unittest.TestCase):
 
 
 class TestCli(unittest.TestCase):
+    RESULT = {"ok": True, "content": "Sign in → open the catalog (Café)"}
+
+    def test_output_keeps_non_ascii_text_on_a_utf8_stdout(self):
+        out = io.StringIO()
+        with patch.object(cli, "run", return_value=self.RESULT), contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["guide"]), 0)
+        self.assertIn(self.RESULT["content"], out.getvalue())
+
+    def test_output_is_ascii_json_on_a_non_utf8_stdout(self):
+        # Redirected output on Windows uses the ANSI code page, e.g. cp1252, which has no "→".
+        raw = io.BytesIO()
+        out = io.TextIOWrapper(raw, encoding="cp1252")
+        with patch.object(cli, "run", return_value=self.RESULT), contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["guide"]), 0)
+        out.flush()
+        self.assertEqual(json.loads(raw.getvalue().decode("ascii")), self.RESULT)
+
     def test_guide_without_page_lists_pages(self):
         code, result = _run_cli("guide")
         self.assertEqual(code, 0)
